@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRESENT Studio — Presentation IDE</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #fafafa;
+      --border: #e2e5ea;
+      --border-strong: #cbd2d9;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+
+    .ide-shell {
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100vh;
+      background: var(--bg);
+    }
+
+    /* Top Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--muted);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--surface);
+      border-color: #9ca3af;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger {
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: var(--danger-bg);
+      border-color: #fca5a5;
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+    }
+
+    /* Left Sidebar: Image List & Metadata */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      background: var(--surface);
+    }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .field input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      font-family: var(--mono);
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .field input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.2);
+      border-color: var(--accent);
+    }
+
+    .image-list-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      background: var(--bg);
+    }
+
+    .image-list-container.drag-over {
+      background: #eff6ff;
+      outline: 2px dashed var(--accent);
+      outline-offset: -6px;
+    }
+
+    .empty-list {
+      height: 100%;
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed var(--border-strong);
+      border-radius: 8px;
+      padding: 20px;
+      gap: 6px;
+    }
+
+    .image-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .image-item {
+      display: grid;
+      grid-template-columns: 56px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      cursor: pointer;
+    }
+
+    .image-item:hover {
+      border-color: var(--border-strong);
+      background: var(--surface);
+    }
+
+    .image-item.active {
+      border-color: var(--accent);
+      background: #eff6ff;
+    }
+
+    .thumb {
+      width: 56px;
+      height: 42px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .item-meta {
+      min-width: 0;
+    }
+
+    .item-name {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .item-controls {
+      display: flex;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      padding: 4px 7px;
+      font-size: 11px;
+      line-height: 1;
+    }
+
+    /* Right Stage: Preview & Binary Inspector */
+    .stage-area {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+
+    .stage-canvas {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      min-height: 0;
+      background: var(--bg);
+      position: relative;
+    }
+
+    .preview-frame {
+      max-width: 100%;
+      max-height: 100%;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+      object-fit: contain;
+      background: var(--bg);
+    }
+
+    .stage-placeholder {
+      text-align: center;
+      color: var(--muted);
+      max-width: 340px;
+      line-height: 1.5;
+    }
+
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .playback-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .binary-spec {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Status Bar */
+    .statusbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="ide-shell">
+    <!-- Top IDE Toolbar -->
+    <header class="toolbar">
+      <div class="brand">
+        <span>PRESENT Studio</span>
+        <span class="brand-badge">.PRESENT IDE</span>
+      </div>
+
+      <div class="toolbar-actions">
+        <input id="fileInput" type="file" accept="image/*" multiple hidden />
+        <input id="openPresentInput" type="file" accept=".present,.PRESENT" hidden />
+
+        <button id="addImageBtn" type="button">Add Image</button>
+        <button id="clearBtn" type="button" class="danger">Clear</button>
+        <button id="openPresentBtn" type="button" title="Load an existing .PRESENT file">Open .PRESENT</button>
+        <button id="downloadBtn" type="button" class="primary">Download .PRESENT file</button>
+      </div>
+    </header>
+
+    <!-- Main IDE Workspace -->
+    <main class="workspace">
+      <!-- Left Panel: Header Config & Image List -->
+      <aside class="sidebar">
+        <div class="panel-header">
+          <span>Header (32-bit Ints)</span>
+        </div>
+
+        <div class="settings-grid">
+          <div class="field">
+            <label for="versionInput">Version (int32)</label>
+            <input id="versionInput" type="number" value="1" min="0" max="2147483647" step="1" />
+          </div>
+          <div class="field">
+            <label for="delayInput">Frame Delay (ms, int32)</label>
+            <input id="delayInput" type="number" value="1000" min="1" max="2147483647" step="1" />
+          </div>
+        </div>
+
+        <div class="panel-header">
+          <span>Image List</span>
+          <span id="countBadge">0 images</span>
+        </div>
+
+        <div id="dropZone" class="image-list-container">
+          <div id="emptyState" class="empty-list">
+            <strong>No images added</strong>
+            <span>Click <b>Add Image</b> or drop image files here.</span>
+          </div>
+          <ul id="imageList" class="image-list" hidden></ul>
+        </div>
+      </aside>
+
+      <!-- Right Panel: Stage & Playback -->
+      <section class="stage-area">
+        <div class="panel-header">
+          <span>Presentation Preview</span>
+          <span id="slideIndicator">Slide 0 / 0</span>
+        </div>
+
+        <div class="stage-canvas">
+          <img id="previewImg" class="preview-frame" alt="Slide preview" hidden />
+          <div id="stagePlaceholder" class="stage-placeholder">
+            Add images to preview slides and export them to the <code>.PRESENT</code> binary format.
+          </div>
+        </div>
+
+        <div class="playback-bar">
+          <div class="playback-controls">
+            <button id="prevBtn" type="button" disabled>Prev</button>
+            <button id="playBtn" type="button" disabled>Play</button>
+            <button id="nextBtn" type="button" disabled>Next</button>
+          </div>
+          <div id="binaryPreview" class="binary-spec">
+            Header: [int32 version | int32 ms | int32 count] + [int32 len, bytes...]
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Status Bar -->
+    <footer class="statusbar">
+      <span id="statusMessage">Ready</span>
+      <span id="sizeSummary">Total output size: 12 bytes</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // State
+      // Each item: { id, name, type, bytes: Uint8Array, url: string, width: number, height: number }
+      let images = [];
+      let selectedIndex = -1;
+      let playTimer = null;
+      let nextId = 1;
+
+      // DOM elements
+      const fileInput = document.getElementById('fileInput');
+      const openPresentInput = document.getElementById('openPresentInput');
+      const addImageBtn = document.getElementById('addImageBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const openPresentBtn = document.getElementById('openPresentBtn');
+      const downloadBtn = document.getElementById('downloadBtn');
+
+      const versionInput = document.getElementById('versionInput');
+      const delayInput = document.getElementById('delayInput');
+      const countBadge = document.getElementById('countBadge');
+      const dropZone = document.getElementById('dropZone');
+      const emptyState = document.getElementById('emptyState');
+      const imageList = document.getElementById('imageList');
+
+      const previewImg = document.getElementById('previewImg');
+      const stagePlaceholder = document.getElementById('stagePlaceholder');
+      const slideIndicator = document.getElementById('slideIndicator');
+      const prevBtn = document.getElementById('prevBtn');
+      const playBtn = document.getElementById('playBtn');
+      const nextBtn = document.getElementById('nextBtn');
+
+      const statusMessage = document.getElementById('statusMessage');
+      const sizeSummary = document.getElementById('sizeSummary');
+
+      function setStatus(msg) {
+        statusMessage.textContent = msg;
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function getValidatedInt32(input, fallback) {
+        const parsed = Number.parseInt(input.value, 10);
+        if (Number.isNaN(parsed)) return fallback;
+        return Math.max(0, Math.min(2147483647, parsed));
+      }
+
+      function stopPlayback() {
+        if (playTimer !== null) {
+          clearInterval(playTimer);
+          playTimer = null;
+          playBtn.textContent = 'Play';
+        }
+      }
+
+      function startPlayback() {
+        if (images.length < 2) return;
+        stopPlayback();
+        const ms = Math.max(16, getValidatedInt32(delayInput, 1000));
+        playBtn.textContent = 'Pause';
+        playTimer = setInterval(() => {
+          selectedIndex = (selectedIndex + 1) % images.length;
+          render();
+        }, ms);
+      }
+
+      function togglePlayback() {
+        if (playTimer !== null) {
+          stopPlayback();
+        } else {
+          startPlayback();
+        }
+      }
+
+      function loadImageDimensions(url) {
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
+          img.onerror = () => resolve({ width: 0, height: 0 });
+          img.src = url;
+        });
+      }
+
+      async function addFiles(fileList) {
+        const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+        if (files.length === 0) {
+          setStatus('No valid image files selected.');
+          return;
+        }
+
+        for (const file of files) {
+          const buffer = await file.arrayBuffer();
+          const bytes = new Uint8Array(buffer);
+          const blob = new Blob([bytes], { type: file.type || 'application/octet-stream' });
+          const url = URL.createObjectURL(blob);
+          const dims = await loadImageDimensions(url);
+
+          images.push({
+            id: nextId++,
+            name: file.name,
+            type: file.type,
+            bytes,
+            url,
+            width: dims.width,
+            height: dims.height
+          });
+        }
+
+        if (selectedIndex === -1 && images.length > 0) {
+          selectedIndex = 0;
+        }
+
+        setStatus(`Added ${files.length} image(s).`);
+        render();
+      }
+
+      function clearImages() {
+        stopPlayback();
+        for (const item of images) {
+          URL.revokeObjectURL(item.url);
+        }
+        images = [];
+        selectedIndex = -1;
+        setStatus('Cleared image list.');
+        render();
+      }
+
+      function moveImage(index, delta) {
+        const target = index + delta;
+        if (target < 0 || target >= images.length) return;
+        const [moved] = images.splice(index, 1);
+        images.splice(target, 0, moved);
+
+        if (selectedIndex === index) {
+          selectedIndex = target;
+        } else if (selectedIndex === target) {
+          selectedIndex = index;
+        }
+        render();
+      }
+
+      function removeImage(index) {
+        stopPlayback();
+        const [removed] = images.splice(index, 1);
+        if (removed) {
+          URL.revokeObjectURL(removed.url);
+        }
+        if (images.length === 0) {
+          selectedIndex = -1;
+        } else if (selectedIndex >= images.length) {
+          selectedIndex = images.length - 1;
+        }
+        setStatus(`Removed "${removed.name}".`);
+        render();
+      }
+
+      // Build .PRESENT binary buffer:
+      // [int32 version] [int32 msBetweenFrames] [int32 totalImages]
+      // followed by totalImages entries of: [int32 imageByteLength] [raw image bytes]
+      function buildPresentFileBuffer() {
+        const version = getValidatedInt32(versionInput, 1);
+        const delayMs = getValidatedInt32(delayInput, 1000);
+        const totalImages = images.length;
+
+        const headerBytes = 12; // 3 * 32-bit integers
+        const payloadBytes = images.reduce((sum, img) => sum + 4 + img.bytes.byteLength, 0);
+        const totalBytes = headerBytes + payloadBytes;
+
+        const buffer = new ArrayBuffer(totalBytes);
+        const view = new DataView(buffer);
+        const out = new Uint8Array(buffer);
+
+        let offset = 0;
+        view.setInt32(offset, version, true);
+        offset += 4;
+
+        view.setInt32(offset, delayMs, true);
+        offset += 4;
+
+        view.setInt32(offset, totalImages, true);
+        offset += 4;
+
+        for (const img of images) {
+          view.setInt32(offset, img.bytes.byteLength, true);
+          offset += 4;
+          out.set(img.bytes, offset);
+          offset += img.bytes.byteLength;
+        }
+
+        return buffer;
+      }
+
+      function downloadPresentFile() {
+        const buffer = buildPresentFileBuffer();
+        const blob = new Blob([buffer], { type: 'application/octet-stream' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'presentation.PRESENT';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setStatus(`Exported presentation.PRESENT (${formatBytes(buffer.byteLength)}).`);
+      }
+
+      async function openPresentFile(file) {
+        try {
+          const buffer = await file.arrayBuffer();
+          if (buffer.byteLength < 12) {
+            throw new Error('File is smaller than 12-byte header.');
+          }
+
+          const view = new DataView(buffer);
+          const version = view.getInt32(0, true);
+          const delayMs = view.getInt32(4, true);
+          const totalImages = view.getInt32(8, true);
+
+          if (totalImages < 0) {
+            throw new Error('Invalid image count.');
+          }
+
+          let offset = 12;
+          const loaded = [];
+
+          for (let i = 0; i < totalImages; i++) {
+            if (offset + 4 > buffer.byteLength) {
+              throw new Error(`Unexpected end of file reading image #${i + 1} length.`);
+            }
+            const len = view.getInt32(offset, true);
+            offset += 4;
+
+            if (len < 0 || offset + len > buffer.byteLength) {
+              throw new Error(`Corrupt length for image #${i + 1}.`);
+            }
+
+            const bytes = new Uint8Array(buffer.slice(offset, offset + len));
+            offset += len;
+
+            const blob = new Blob([bytes]);
+            const url = URL.createObjectURL(blob);
+            const dims = await loadImageDimensions(url);
+
+            loaded.push({
+              id: nextId++,
+              name: `Slide ${i + 1}`,
+              type: 'image/*',
+              bytes,
+              url,
+              width: dims.width,
+              height: dims.height
+            });
+          }
+
+          clearImages();
+          versionInput.value = version;
+          delayInput.value = Math.max(1, delayMs);
+          images = loaded;
+          selectedIndex = images.length > 0 ? 0 : -1;
+
+          setStatus(`Loaded ${file.name} (v${version}, ${delayMs} ms, ${totalImages} image(s)).`);
+          render();
+        } catch (err) {
+          setStatus(`Error reading .PRESENT file: ${err.message}`);
+        }
+      }
+
+      function render() {
+        const count = images.length;
+        countBadge.textContent = `${count} ${count === 1 ? 'image' : 'images'}`;
+        clearBtn.disabled = count === 0;
+
+        // Render image list
+        imageList.innerHTML = '';
+        if (count === 0) {
+          emptyState.hidden = false;
+          imageList.hidden = true;
+        } else {
+          emptyState.hidden = true;
+          imageList.hidden = false;
+
+          images.forEach((img, idx) => {
+            const li = document.createElement('li');
+            li.className = `image-item${idx === selectedIndex ? ' active' : ''}`;
+            li.addEventListener('click', () => {
+              stopPlayback();
+              selectedIndex = idx;
+              render();
+            });
+
+            const thumb = document.createElement('img');
+            thumb.className = 'thumb';
+            thumb.src = img.url;
+            thumb.alt = img.name;
+
+            const meta = document.createElement('div');
+            meta.className = 'item-meta';
+
+            const name = document.createElement('div');
+            name.className = 'item-name';
+            name.textContent = `${idx + 1}. ${img.name}`;
+
+            const sub = document.createElement('div');
+            sub.className = 'item-sub';
+            const dims = img.width && img.height ? `${img.width}×${img.height} · ` : '';
+            sub.textContent = `${dims}${formatBytes(img.bytes.byteLength)}`;
+
+            meta.appendChild(name);
+            meta.appendChild(sub);
+
+            const controls = document.createElement('div');
+            controls.className = 'item-controls';
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'icon-btn';
+            upBtn.textContent = '↑';
+            upBtn.title = 'Move up';
+            upBtn.disabled = idx === 0;
+            upBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              moveImage(idx, -1);
+            });
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'icon-btn';
+            downBtn.textContent = '↓';
+            downBtn.title = 'Move down';
+            downBtn.disabled = idx === count - 1;
+            downBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              moveImage(idx, 1);
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'icon-btn danger';
+            delBtn.textContent = '×';
+            delBtn.title = 'Remove image';
+            delBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              removeImage(idx);
+            });
+
+            controls.appendChild(upBtn);
+            controls.appendChild(downBtn);
+            controls.appendChild(delBtn);
+
+            li.appendChild(thumb);
+            li.appendChild(meta);
+            li.appendChild(controls);
+            imageList.appendChild(li);
+          });
+        }
+
+        // Render stage preview
+        if (selectedIndex >= 0 && images[selectedIndex]) {
+          previewImg.src = images[selectedIndex].url;
+          previewImg.hidden = false;
+          stagePlaceholder.hidden = true;
+          slideIndicator.textContent = `Slide ${selectedIndex + 1} / ${count}`;
+        } else {
+          previewImg.removeAttribute('src');
+          previewImg.hidden = true;
+          stagePlaceholder.hidden = false;
+          slideIndicator.textContent = 'Slide 0 / 0';
+        }
+
+        prevBtn.disabled = count < 2;
+        nextBtn.disabled = count < 2;
+        playBtn.disabled = count < 2;
+
+        // Calculate output size
+        const totalBytes = 12 + images.reduce((sum, img) => sum + 4 + img.bytes.byteLength, 0);
+        sizeSummary.textContent = `Total .PRESENT size: ${totalBytes.toLocaleString()} bytes (${formatBytes(totalBytes)})`;
+      }
+
+      // Event Listeners
+      addImageBtn.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) {
+          addFiles(e.target.files);
+          fileInput.value = '';
+        }
+      });
+
+      clearBtn.addEventListener('click', clearImages);
+      downloadBtn.addEventListener('click', downloadPresentFile);
+
+      openPresentBtn.addEventListener('click', () => openPresentInput.click());
+      openPresentInput.addEventListener('change', (e) => {
+        if (e.target.files[0]) {
+          openPresentFile(e.target.files[0]);
+          openPresentInput.value = '';
+        }
+      });
+
+      prevBtn.addEventListener('click', () => {
+        if (images.length === 0) return;
+        stopPlayback();
+        selectedIndex = (selectedIndex - 1 + images.length) % images.length;
+        render();
+      });
+
+      nextBtn.addEventListener('click', () => {
+        if (images.length === 0) return;
+        stopPlayback();
+        selectedIndex = (selectedIndex + 1) % images.length;
+        render();
+      });
+
+      playBtn.addEventListener('click', togglePlayback);
+
+      delayInput.addEventListener('change', () => {
+        if (playTimer !== null) {
+          startPlayback();
+        }
+      });
+
+      // Drag and drop images into list area
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+      });
+
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('drag-over');
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        if (e.dataTransfer.files.length > 0) {
+          addFiles(e.dataTransfer.files);
+        }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>
